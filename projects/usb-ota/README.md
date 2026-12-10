@@ -8,13 +8,8 @@
 | USB 应用 | `0x08006000` | `0x0801F800` | 102 KiB |
 | OTA 标志页 | `0x0801F800` | `0x08020000` | 2 KiB |
 
-外部 W25Q64 的 `0x000000–0x01FFFF` 用于新包，`0x020000–0x03FFFF` 用于备份。在仓库根目录完成[全部固件的编译](../../README.md)后，可用 Python 离线打包并校验。
+外部 W25Q64 的 `0x000000–0x01FFFF` 用于新包，`0x020000–0x03FFFF` 用于备份。空白板首次烧录使用[引导与应用合并 HEX](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/usb-complete.hex)。后续更新可下载[应用升级包](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/application.pkg)。
 
-```powershell
-python projects/usb-ota/tools/firmware_package.py create build/usb-ota/application/usb_ota_app.bin build/usb-ota/application.pkg 1
-python projects/usb-ota/tools/firmware_package.py verify build/usb-ota/application.pkg
-```
+升级包包含 32 字节小端序头和有效载荷。前四个 32 位字段依次为 `0x46574154`、固件版本、有效载荷长度和 CRC32，随后为 16 个保留字节。应用有效载荷范围是 1 至 104,448 字节。
 
-包由 32 字节小端序头和有效载荷组成。前四个 32 位字段依次为 `0x46574154`、固件版本、有效载荷长度和 CRC32，随后为 16 个保留字节。应用有效载荷范围为 1 至 104,448 字节。
-
-[USB 上传工具](tools/update_usb.py) 需要 pyserial，并在打开串口前校验包的长度和 CRC32。设备收到数据后计算暂存镜像的 CRC。设备返回 `INSTALLING` 表示已接受安装请求，完成状态须在重启后读取。离线检查已验证有效包、尺寸边界，以及损坏、截短和多余数据的拒绝。
+[设备端 USB 协议](application/Application/app_main.cpp) 接受 `FW_START <数据长度> <版本>`、有效载荷、`FW_VERIFY` 和 `FW_INSTALL`。发送前由上位机核对包头、长度及 CRC32，只发送包头之后的有效载荷。收到 `INSTALLING` 表示设备已接受安装请求，完成情况须在重启后读取。

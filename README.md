@@ -1,31 +1,43 @@
 # GB4310 电调与台架测试
 
-基于 STM32G431CB 的轮腿机器人电调，以及四项可独立运行的台架实验。[下载完整固件包](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/gb4310-firmware.zip) · [查看全部发布附件](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/tag/hardware)
+这块 STM32G431CB 板可以驱动 GB4310 电机，也可以单独测试 CAN、外部 Flash、USB 升级和绕组发声。五个工程都在 [projects/](projects/)。[下载完整固件包](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/gb4310-firmware.zip)
 
-| 工程与源码 | 用途 | 可烧写固件 |
+## 选择工程和固件
+
+| 用途 | 源码、接线与操作 | 可直接下载的固件 |
 | --- | --- | --- |
-| [电机控制](motor-control/) | FOC、CAN 和 USB。1–4 号关节使用 PI 4.5 / 11500，5、6 号轮毂按已有节点 ID 走轮控分支。 | [电调应用 HEX](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/motor-control.hex) · [空白板组合 HEX](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/motor-control-complete.hex) |
-| [FDCAN 回显](projects/fdcan/) | 向标准 ID <code>0x520</code> 发 8 字节，在 <code>0x521</code> 检查首字节加一、其余不变。 | [回显 HEX](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/fdcan.hex) |
-| [W25Q64 读写](projects/w25q64/) | 擦除外部 Flash 第一个 4 KiB 扇区，写入并回读 256 字节，检查 <code>g_flash_test_ok</code>。 | [存储测试 HEX](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/w25q64.hex) |
-| [USB 升级](projects/usb-ota/) | 首次安装引导和测试应用，随后经 USB CDC 和 W25Q64 更新应用。 | [合并 HEX](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/usb-complete.hex) · [升级包](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/application.pkg) |
-| [电机提示音](projects/music/) | 独立专项镜像，USB 命令触发三段短音，播放完自动关闭三相 PWM。 | [音乐应用 HEX](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/music.hex) · [空白板组合 HEX](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/music-complete.hex) |
+| 通用电调，FOC、CAN 和 USB | [motor-control](projects/motor-control/) | [已有引导时更新应用](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/motor-control.hex) · [空白板用引导＋应用](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/motor-control-complete.hex) |
+| FDCAN 回显 | [fdcan](projects/fdcan/) | [fdcan.hex](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/fdcan.hex) |
+| W25Q64 擦写、回读校验 | [w25q64](projects/w25q64/) | [w25q64.hex](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/w25q64.hex) |
+| USB CDC 升级 | [usb-ota](projects/usb-ota/) | [首次烧录](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/usb-complete.hex) · [后续升级包](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/application.pkg) |
+| 电机播放三音提示 | [music](projects/music/) | [已有引导时更新应用](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/music.hex) · [空白板用引导＋应用](https://github.com/Cloud-Lightning/GB4310_FOC_SW/releases/download/hardware/music-complete.hex) |
 
-电调和音乐镜像均是从 `0x08006000` 运行的应用，需要兼容的引导程序。空白板组合 HEX 含本仓库引导和对应应用，已经核对向量、链接地址和标志页边界，尚待首次上板验收。实车最后读回的关节和轮毂镜像不同，选用固件前请核对节点及[电调说明](motor-control/)。用于空白板的 FDCAN、W25Q64、USB 合并 HEX 从 `0x08000000` 写入，会覆盖这个地址原有的引导程序。HEX 自带地址。完整 ZIP 同时提供各项 BIN、引导程序和 USB 应用的独立 HEX、装载地址、校验清单及第三方许可文本。
+上表的发布附件均可匿名下载。用 STM32CubeProgrammer 打开 HEX 时，文件自带地址。电调与音乐应用从 `0x08006000` 启动。FDCAN、W25Q64 及组合 HEX 从 `0x08000000` 写入，会覆盖该地址已有的引导。使用音乐专项时，打开 USB CDC 串口发送 `MUSIC_PLAY`，播放完毕程序会关断三相 PWM。
 
-## 从源码编译
+## 恢复现有轮腿实车
 
-需要 Git、Python 3.9 或更高版本、CMake 3.22 或更高版本、Ninja 和 Arm GNU Toolchain。将工具加入 PATH 后运行以下命令。
+最后一次整段应用区读回记录对应两份不同的固件。下表是原车恢复入口，访问者需要拥有整车私有仓库的读取权限。按板上已有节点编号选择应用，保留引导、节点编号和参数。
 
-```sh
-git clone https://github.com/Cloud-Lightning/GB4310_FOC_SW.git
-cd GB4310_FOC_SW
-python build.py
-```
+| 实车节点 | 原车应用 | BIN 的 SHA-256 |
+| --- | --- | --- |
+| 1–4 号关节，D/Q 电流环 Kp 4.5、Ki 11500 | [关节 HEX](https://github.com/Cloud-Lightning/WheelLeg_SW/raw/3683ebcafd5032f7a0c73e1396777540259ea33b/gb4310/firmware/source-matched/G431_FOC.hex) · [关节 BIN](https://github.com/Cloud-Lightning/WheelLeg_SW/raw/3683ebcafd5032f7a0c73e1396777540259ea33b/gb4310/firmware/source-matched/G431_FOC.bin) | `28c1233f957feaf98d4b0061102972a8377029657446ed61a0dd54ee6835c8da` |
+| 5、6 号轮毂，按节点 ID 使用轮控分支 | [轮毂 HEX](https://github.com/Cloud-Lightning/WheelLeg_SW/raw/3683ebcafd5032f7a0c73e1396777540259ea33b/gb4310/firmware/G431_FOC.hex) · [轮毂 BIN](https://github.com/Cloud-Lightning/WheelLeg_SW/raw/3683ebcafd5032f7a0c73e1396777540259ea33b/gb4310/firmware/G431_FOC.bin) | `0e5ce7d822afe071de3c2280ab020cf60665d37215ff12bd0a1b38e09145f8c7` |
 
-首次配置从公开仓库获取固定提交的 ST、TinyUSB 和 Clight 依赖。六个目标共用 `.deps/` 缓存；Windows 优先使用 `%USERPROFILE%/Desktop/Clight`。各项目的 ELF 位于 `build/` 下，发布附件位于 `build/firmware/`。仅编译可用 `python build.py --build-only`。如自装工具链的许可汇编不在发行版默认路径，可通过 `GB4310_TOOLCHAIN_NOTICE` 指定该文本。[依赖及固定提交](cmake/fetch_dependencies.py)
+公开通用电调使用本仓的构建标识和自制三音提示，BIN 的 SHA-256 是 `ad288749f6b0011b1f6c88ba3d883587b7a2d277b9b659fa133ee4111dc4ac42`。原车两个应用使用各自的构建标识。针对原车的整机运动控制位于整车仓库的 [ESP32-S31 主控](https://github.com/Cloud-Lightning/WheelLeg_SW/tree/main/esp32_s31)。[三个应用的校验与来源](projects/motor-control/)
+
+## 源码与依赖
+
+自行建立 STM32G431CB 工程时，使用目标目录的启动汇编、链接脚本和 CubeMX 引脚配置。音乐专项复用电调的板级源码并启用 `GB4310_MUSIC_TEST`。电调和音乐使用 Clight 的 `g431_foc` 板级接口，其余专项使用各自的外设源码。六个目标的编译核验使用以下依赖。
+
+| 依赖 | 核验所用版本 |
+| --- | --- |
+| Clight 框架 | [Clight 源码](https://github.com/Cloud-Lightning/Clight/tree/f97f1bd5dfed2984cd08ec53cc1d869a9eaa0467) |
+| STM32G4 HAL 与设备头 | [STM32G4 HAL](https://github.com/STMicroelectronics/stm32g4xx-hal-driver/tree/d69997c6dcdc2d672afae31fee03713fb033c4a8) · [CMSIS Device G4](https://github.com/STMicroelectronics/cmsis-device-g4/tree/84d8c1d2e301e873bccd9f4b9a544f1930f66d42) |
+| CMSIS Core 与 ST USB Device | [STM32CubeG4](https://github.com/STMicroelectronics/STM32CubeG4/tree/1e6984e6cdeb9e5c01f5badbfd18e5cf4345d02f) |
+| TinyUSB | [TinyUSB 源码](https://github.com/hathach/tinyusb/tree/41a00f498e525c3b8ec0b5aa2b2744acdad799e8) |
 
 ## 验证范围
 
-Windows、Arm GNU 13.3.1、CMake 3.30 和 Ninja 1.11 已完成六个目标的编译链接及 HEX/BIN 校验。主机测试覆盖了全部 256 种回显首字节、Flash 读写结果判定、USB 升级包的长度与 CRC32，以及音乐的三相 PWM 写入、间歇和停止。USB 应用与电调使用同一版 TinyUSB；针对这组公开镜像的硬件收发、升级重启、运动和实际听音仍待板测。
+在 Windows 上使用 Arm GNU 13.3.1、CMake 3.30 和 Ninja 1.11 编译链接六个目标，核对了发布包内的 BIN、HEX 和装载地址。主机测试覆盖 256 种回显首字节、Flash 读写判定、USB 升级包长度与 CRC32，以及音乐的 PWM 波形和停止行为。公开镜像的实板收发、升级重启、运动和实际听音仍待板测。
 
-本仓库公开阅览，原创代码的许可证待定。第三方组件各自适用其上游许可。
+本仓库公开阅览。原创代码许可证待定，第三方组件各自适用其上游许可。
